@@ -45,7 +45,8 @@
     const id = link.hash.slice(1);
     const title = link.textContent;
     const index = normalize([title, article.dataset.tags, $('.intro p', article).textContent,
-      $('.tag', article).textContent, $('.detail', article).textContent].join(' '));
+      $('.tag', article).textContent,
+      $(article.classList.contains('brief') ? '.case-story' : '.detail', article).textContent].join(' '));
     const preview = document.createElement('p');
     preview.className = 'case-preview';
     const label = document.createElement('strong');
@@ -94,24 +95,64 @@
     const message = saved.has(id) ? '已加入我的收藏' : '已取消收藏';
     notify(persisted ? message : message + '，仅本页有效');
     paintBookmarks();
-    if (savedOnly) render();
+    if (savedOnly) render(true);
   }
 
-  function render() {
+  // 先搜索整份手册，再显示当前页。收藏变动时保留仍然有效的页码。
+  const pageSize = 24;
+  let pageNumber = 1;
+  const pagers = $$('.pager');
+  for (const pager of pagers) {
+    $('.prev', pager).addEventListener('click', () => goToPage(pageNumber - 1));
+    $('.next', pager).addEventListener('click', () => goToPage(pageNumber + 1));
+    $('select', pager).addEventListener('change', event => goToPage(Number(event.target.value)));
+  }
+  function goToPage(number) {
+    pageNumber = number;
+    render(true);
+    $('#guides').focus({ preventScroll: true });
+    $('#guides').scrollIntoView({ block: 'start' });
+  }
+  function updatePagers(total) {
+    const pages = Math.ceil(total / pageSize);
+    pageNumber = Math.max(1, Math.min(pageNumber, pages));
+    for (const pager of pagers) {
+      pager.hidden = pages < 2;
+      if (pager.hidden) continue;
+      const select = $('select', pager);
+      if (select.length !== pages) {
+        select.replaceChildren(...Array.from({ length: pages }, (_, i) =>
+          new Option('第 ' + (i + 1) + ' / ' + pages + ' 页', String(i + 1))));
+      }
+      select.value = String(pageNumber);
+      $('.prev', pager).disabled = pageNumber === 1;
+      $('.next', pager).disabled = pageNumber === pages;
+    }
+  }
+
+  function render(keepPage = false) {
+    if (keepPage !== true) pageNumber = 1;
     const terms = keywords(search.value);
     const filtering = terms.length > 0 || topic !== 'all';
-    let count = 0;
-    for (const {article, id, index} of guides) {
-      article.hidden = (savedOnly && !saved.has(id)) ||
-        (topic !== 'all' && !article.classList.contains(topic)) ||
-        !terms.every(match => match(index));
-      if (!article.hidden) count++;
+    const matches = guides.filter(({article, id, index}) =>
+      (!savedOnly || saved.has(id)) &&
+      (topic === 'all' || article.classList.contains(topic)) &&
+      terms.every(match => match(index)));
+    const count = matches.length;
+    updatePagers(count);
+    const start = (pageNumber - 1) * pageSize;
+    const visible = new Set(matches.slice(start, start + pageSize));
+    for (const guide of guides) {
+      const hidden = !visible.has(guide);
+      if (guide.article.hidden !== hidden) guide.article.hidden = hidden;
     }
+
     topics.forEach(button => button.setAttribute('aria-pressed', button.dataset.topic === topic));
     $('.clear').hidden = !search.value;
     $('.results').hidden = !savedOnly && !filtering;
     $('.results span').textContent = (savedOnly ? '我的收藏 · ' : '') +
-      (terms.length ? '搜索「' + search.value.trim() + '」 · ' : '') + '共 ' + count + ' 条指南';
+      (terms.length ? '搜索「' + search.value.trim() + '」 · ' : '') + '共 ' + count + ' 条指南' +
+      (count > pageSize ? '，当前第 ' + (start + 1) + '–' + (start + visible.size) + ' 条' : '');
     $('#reset').hidden = !filtering;
     const empty = $('.empty');
     empty.hidden = count !== 0;
@@ -198,7 +239,7 @@
     const data = store.read('saved', []);
     saved = new Set(Array.isArray(data) ? data : []);
     paintBookmarks();
-    render();
+    render(true);
   });
 
   async function copyLink() {
