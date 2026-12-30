@@ -286,6 +286,7 @@ h3 { font-size: 1.12rem; margin: 22px 0 7px; color: #144e39 }
 }
 @media (max-width: 810px) {
   .header-row nav { gap: 18px }
+  .header-row a[href="#sites"] { flex: none; white-space: nowrap; font-size: 14px; font-weight: 600 }
   .header-row nav a:not(#help-link) .icon { display: none }
   .hero { padding-top: 28px }
   .hero-copy { width: min(500px, 68%) }
