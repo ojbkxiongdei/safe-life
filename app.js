@@ -279,7 +279,7 @@
   function route(reset = false) {
     const page = location.hash.slice(1);
     const guide = guides.find(item => item.id === page);
-    if (guide || page === 'about' || page === 'help') {
+    if (guide || page === 'about' || page === 'help' || page === 'sites') {
       showDialog(page, guide);
       return;
     }
